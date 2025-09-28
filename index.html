@@ -1,239 +1,156 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
   <meta charset="UTF-8">
-  <title>Create Torrent in Browser</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-
-  <!-- Bootstrap 5 -->
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Buat Torrent dari File atau URL</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
   <style>
-    body {
-      background: #f5f7fa;
-    }
-    .container {
-      max-width: 700px;
-      margin-top: 40px;
-    }
     pre {
-      background: #1e1e2f;
+      background-color: #1e1e2f;
       color: #eee;
-      padding: 15px;
-      border-radius: 8px;
-      max-height: 300px;
-      overflow-y: auto;
-    }
-    #magnet {
-      word-break: break-all;
-      margin-top: 15px;
       padding: 10px;
-      background: #eaf4ff;
-      border: 1px solid #b3daff;
       border-radius: 6px;
-      font-family: monospace;
+      max-height: 250px;
+      overflow-y: auto;
     }
   </style>
 </head>
-<body>
-  <div class="container">
-    <div class="card shadow-lg">
-      <div class="card-body">
-        <h3 class="card-title text-center mb-4">🌐 Create Torrent</h3>
-        
-        <div class="mb-3">
-          <label for="fileInput" class="form-label">Pilih File</label>
-          <input type="file" class="form-control" id="fileInput">
-        </div>
-
-        <div class="mb-3">
-          <label for="urlInput" class="form-label">Atau Import dari URL</label>
-          <div class="input-group">
-            <input type="url" class="form-control" id="urlInput" placeholder="https://example.com/file.mp4">
-            <button class="btn btn-secondary" id="fetchBtn">Fetch & Create</button>
-          </div>
-          <div class="form-text">Browser akan mendownload file, lalu membuat torrent otomatis.</div>
-        </div>
-
-        <div class="mb-3">
-          <label for="pieceLength" class="form-label">Piece length (bytes)</label>
-          <input type="number" class="form-control" id="pieceLength" value="262144">
-          <div class="form-text">Default: 262144 (256 KB)</div>
-        </div>
-
-        <div class="d-grid mb-3">
-          <button class="btn btn-primary btn-lg" id="createBtn">🚀 Create Torrent</button>
-        </div>
-
-        <div class="mb-3">
-          <h6>Log:</h6>
-          <pre id="log"></pre>
-        </div>
-
-        <div class="d-grid mb-2">
-          <a id="downloadLink" class="btn btn-success btn-lg" style="display:none">⬇️ Download Torrent</a>
-        </div>
-
-        <h6>Magnet Link:</h6>
-        <p id="magnet"></p>
-      </div>
-    </div>
+<body class="bg-light">
+<div class="container py-5">
+  <h1 class="text-center mb-4">Buat Torrent dari File atau URL</h1>
+  
+  <div class="mb-3">
+    <label for="fileInput" class="form-label">Pilih File</label>
+    <input class="form-control" type="file" id="fileInput">
   </div>
 
-<script>
-function textEncoder(str) {
-  return new TextEncoder().encode(str);
-}
+  <div class="mb-3">
+    <label for="urlInput" class="form-label">Atau Masukkan URL File</label>
+    <input class="form-control" type="url" id="urlInput" placeholder="https://example.com/file.mp4">
+  </div>
 
-function concatUint8Arrays(arrays) {
-  let totalLength = arrays.reduce((acc, val) => acc + val.length, 0);
-  let result = new Uint8Array(totalLength);
-  let offset = 0;
-  for (const arr of arrays) {
-    result.set(arr, offset);
-    offset += arr.length;
-  }
+  <div class="mb-3">
+    <label for="pieceLength" class="form-label">Panjang Potongan (bytes)</label>
+    <input class="form-control" type="number" id="pieceLength" value="262144">
+  </div>
+
+  <button class="btn btn-primary mb-3" id="createBtn">Buat Torrent</button>
+
+  <div class="progress mb-3" style="height: 25px;">
+    <div class="progress-bar" role="progressbar" style="width: 0%" id="progressBar">0%</div>
+  </div>
+
+  <pre id="log"></pre>
+  <a id="downloadLink" class="btn btn-success mt-3" style="display:none" download>Unduh Torrent</a>
+  <p id="magnet" class="mt-3"></p>
+</div>
+
+<script>
+const trackers = [
+  'udp://tracker.openbittorrent.com:80/announce',
+  'http://sukebei.tracker.wf:8888/announce',
+  'http://tracker.opentrackr.org:1337/announce',
+  'udp://public.demonoid.ch:6969/announce',
+  'udp://open.demonoid.ch:6969/announce',
+  'udp://open.demonii.com:1337/announce',
+  'udp://open-tracker.demonoid.ch:6969/announce',
+  'udp://open.stealth.si:80/announce',
+  'udp://wepzone.net:6969/announce',
+  'udp://udp.tracker.projectk.org:23333/announce',
+  'udp://ttk2.nbaonlineservice.com:6969/announce',
+  'udp://tracker2.dler.org:80/announce',
+  'udp://tracker.zupix.online:6969/announce',
+  'udp://tracker.valete.tf:9999/announce',
+  'udp://tracker.therarbg.to:6969/announce',
+  'udp://tracker.theoks.net:6969/announce',
+  'udp://tracker.srv00.com:6969/announce',
+  'udp://tracker.skillindia.site:6969/announce',
+  'udp://tracker.qu.ax:6969/announce',
+  'udp://tracker.plx.im:6969/announce',
+  'udp://tracker.hifitechindia.com:6969/announce',
+  'udp://tracker.hifimarket.in:2710/announce'
+];
+
+function textEncoder(str){ return new TextEncoder().encode(str); }
+function concatUint8Arrays(arrays){ 
+  let totalLength = arrays.reduce((acc,val)=>acc+val.length,0); 
+  let result=new Uint8Array(totalLength); 
+  let offset=0; 
+  for(const arr of arrays){ result.set(arr, offset); offset+=arr.length; } 
   return result;
 }
-
-function bencode(obj) {
-  if (obj === null || obj === undefined) return bencode('');
-  if (typeof obj === 'number' && Number.isInteger(obj)) {
-    return concatUint8Arrays([textEncoder('i' + obj + 'e')]);
-  }
-  if (typeof obj === 'string') {
-    const s = textEncoder(obj);
-    return concatUint8Arrays([textEncoder(String(s.length) + ':'), s]);
-  }
-  if (obj instanceof Uint8Array) {
-    return concatUint8Arrays([textEncoder(String(obj.length) + ':'), obj]);
-  }
-  if (Array.isArray(obj)) {
-    let chunks = [textEncoder('l')];
-    for (const v of obj) chunks.push(bencode(v));
-    chunks.push(textEncoder('e'));
-    return concatUint8Arrays(chunks);
-  }
-  if (typeof obj === 'object') {
-    let keys = Object.keys(obj).sort();
-    let chunks = [textEncoder('d')];
-    for (const k of keys) {
-      chunks.push(bencode(k));
-      chunks.push(bencode(obj[k]));
-    }
-    chunks.push(textEncoder('e'));
-    return concatUint8Arrays(chunks);
-  }
-  throw new Error('Unsupported bencode type: ' + typeof obj);
+function bencode(obj){
+  if(obj===null||obj===undefined)return bencode('');
+  if(typeof obj==='number'&&Number.isInteger(obj))return concatUint8Arrays([textEncoder('i'+obj+'e')]);
+  if(typeof obj==='string'){const s=textEncoder(obj); return concatUint8Arrays([textEncoder(String(s.length)+':'),s]);}
+  if(obj instanceof Uint8Array) return concatUint8Arrays([textEncoder(String(obj.length)+':'),obj]);
+  if(Array.isArray(obj)){let chunks=[textEncoder('l')]; for(const v of obj)chunks.push(bencode(v)); chunks.push(textEncoder('e')); return concatUint8Arrays(chunks);}
+  if(typeof obj==='object'){let keys=Object.keys(obj).sort(); let chunks=[textEncoder('d')]; for(const k of keys){chunks.push(bencode(k));chunks.push(bencode(obj[k]));} chunks.push(textEncoder('e')); return concatUint8Arrays(chunks);}
+  throw new Error('Unsupported bencode type: '+typeof obj);
 }
+async function sha1(buf){ const hash=await crypto.subtle.digest('SHA-1',buf); return new Uint8Array(hash); }
 
-async function sha1(buf) {
-  const hash = await crypto.subtle.digest('SHA-1', buf);
-  return new Uint8Array(hash);
-}
-
-async function createTorrent(file, pieceLength, logEl) {
-  logEl.textContent = "Membuat torrent: " + file.name + "\n";
-  logEl.textContent += "Tracker utama: udp://tracker.openbittorrent.com:80/announce\n";
-  logEl.textContent += "Tambahan tracker: http://sukebei.tracker.wf:8888/announce\n";
-  logEl.textContent += "Piece length: " + pieceLength + " bytes\n";
-
-  let pieces = [];
-  let offset = 0;
-  while (offset < file.size) {
-    const slice = file.slice(offset, offset + pieceLength);
-    const buf = await slice.arrayBuffer();
-    const hash = await sha1(buf);
+async function createTorrent(file,pieceLength,logEl,progressBar){
+  logEl.textContent="Membuat torrent: "+file.name+"\n";
+  logEl.textContent+="Piece length: "+pieceLength+" bytes\n";
+  const pieces=[]; let offset=0;
+  while(offset<file.size){
+    const slice=file.slice(offset, offset+pieceLength);
+    const buf=await slice.arrayBuffer();
+    const hash=await sha1(buf);
     pieces.push(hash);
-    logEl.textContent += `Processing piece at offset ${offset} (${slice.size} bytes)\n`;
-    offset += pieceLength;
+    logEl.textContent+=`Processing piece at offset ${offset} (${slice.size} bytes)\n`;
+    offset+=pieceLength;
+    const percent=Math.floor((offset/file.size)*100);
+    progressBar.style.width=percent+'%';
+    progressBar.textContent=percent+'%';
   }
-
-  const piecesConcat = concatUint8Arrays(pieces);
-
-  const info = {
-    'piece length': pieceLength,
-    'pieces': piecesConcat,
-    'name': file.name,
-    'length': file.size
-  };
-
-  const metainfo = {
-    'announce': 'udp://tracker.openbittorrent.com:80/announce',
-    'announce-list': [
-      ['udp://tracker.openbittorrent.com:80/announce'],
-      ['http://sukebei.tracker.wf:8888/announce']
-    ],
-    'created by': 'Browser Torrent Creator',
-    'creation date': Math.floor(Date.now() / 1000),
-    'info': info
-  };
-
-  const torrentData = bencode(metainfo);
+  const piecesConcat=concatUint8Arrays(pieces);
+  const info={ 'piece length':pieceLength,'pieces':piecesConcat,'name':file.name,'length':file.size };
+  const announceList=trackers.map(t=>[t]);
+  const metainfo={ 'announce':trackers[0],'announce-list':announceList,'created by':'Browser Torrent Creator','creation date':Math.floor(Date.now()/1000),'info':info };
+  const torrentData=bencode(metainfo);
   return { torrentData, info };
 }
 
-async function handleTorrent(file, pieceLength, logEl) {
-  const { torrentData, info } = await createTorrent(file, pieceLength, logEl);
-  const blob = new Blob([torrentData], {type: 'application/x-bittorrent'});
-  const url = URL.createObjectURL(blob);
-
-  const link = document.getElementById('downloadLink');
-  link.href = url;
-  link.download = file.name + ".torrent";
-  link.style.display = 'block';
-  link.textContent = "⬇️ Download " + file.name + ".torrent";
-
-  // Generate magnet link
-  const infoBencoded = bencode(info);
-  const infoHashBuf = await crypto.subtle.digest('SHA-1', infoBencoded);
-  const infoHashArr = new Uint8Array(infoHashBuf);
-  const infoHashHex = Array.from(infoHashArr).map(b => b.toString(16).padStart(2, '0')).join('');
-
-  const trackers = [
-    'udp://tracker.openbittorrent.com:80/announce',
-    'http://sukebei.tracker.wf:8888/announce'
-  ].map(t => '&tr=' + encodeURIComponent(t)).join('');
-
-  const magnet = `magnet:?xt=urn:btih:${infoHashHex}&dn=${encodeURIComponent(file.name)}${trackers}`;
-  document.getElementById('magnet').textContent = magnet;
+async function fetchFileFromUrl(url, logEl){
+  logEl.textContent+="Fetching file dari URL: "+url+"\n";
+  const response=await fetch(url);
+  if(!response.ok)throw new Error('Gagal fetch: '+response.status);
+  const blob=await response.blob();
+  logEl.textContent+="File berhasil diunduh ("+blob.size+" bytes)\n";
+  return blob;
 }
 
-document.getElementById('createBtn').addEventListener('click', async () => {
-  const file = document.getElementById('fileInput').files[0];
-  const pieceLength = parseInt(document.getElementById('pieceLength').value, 10);
-  const logEl = document.getElementById('log');
-  if (!file) {
-    logEl.textContent = "⚠️ Pilih file dulu!";
-    return;
-  }
-  try {
-    await handleTorrent(file, pieceLength, logEl);
-  } catch (err) {
-    logEl.textContent += "❌ Error: " + err.message;
-  }
-});
+async function handleTorrent(file,pieceLength,logEl,progressBar){
+  progressBar.style.width='0%'; progressBar.textContent='0%';
+  const { torrentData, info }=await createTorrent(file,pieceLength,logEl,progressBar);
+  const blob=new Blob([torrentData],{type:'application/x-bittorrent'});
+  const url=URL.createObjectURL(blob);
+  const link=document.getElementById('downloadLink');
+  link.href=url; link.download=file.name+'.torrent'; link.style.display='inline'; link.textContent='Unduh Torrent';
+  const infoBencoded=bencode(info);
+  const infoHashBuf=await crypto.subtle.digest('SHA-1',infoBencoded);
+  const infoHashArr=new Uint8Array(infoHashBuf);
+  const infoHashHex=Array.from(infoHashArr).map(b=>b.toString(16).padStart(2,'0')).join('');
+  const trackersQuery=trackers.map(t=>'&tr='+encodeURIComponent(t)).join('');
+  document.getElementById('magnet').textContent=`magnet:?xt=urn:btih:${infoHashHex}&dn=${encodeURIComponent(file.name)}${trackersQuery}`;
+}
 
-document.getElementById('fetchBtn').addEventListener('click', async () => {
-  const url = document.getElementById('urlInput').value.trim();
-  const pieceLength = parseInt(document.getElementById('pieceLength').value, 10);
-  const logEl = document.getElementById('log');
-  if (!url) {
-    logEl.textContent = "⚠️ Masukkan URL file!";
-    return;
-  }
-  logEl.textContent = "📡 Fetching file dari URL...\n";
-  try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error("Gagal fetch: " + res.status);
-    const buf = await res.arrayBuffer();
-    const name = url.split('/').pop() || "downloaded_file";
-    const file = new File([buf], name);
-    logEl.textContent += "✅ File berhasil diunduh: " + name + " (" + buf.byteLength + " bytes)\n";
-    await handleTorrent(file, pieceLength, logEl);
-  } catch (err) {
-    logEl.textContent += "❌ Error: " + err.message;
-  }
+document.getElementById('createBtn').addEventListener('click', async ()=>{
+  const fileInput=document.getElementById('fileInput');
+  const urlInput=document.getElementById('urlInput');
+  const pieceLength=parseInt(document.getElementById('pieceLength').value,10);
+  const logEl=document.getElementById('log');
+  const progressBar=document.getElementById('progressBar');
+  let file;
+  try{
+    if(fileInput.files.length>0){ file=fileInput.files[0]; logEl.textContent="File lokal dipilih: "+file.name+"\n";}
+    else if(urlInput.value){ const blob=await fetchFileFromUrl(urlInput.value,logEl); file=new File([blob],urlInput.value.split('/').pop());}
+    else{ logEl.textContent='Pilih file atau masukkan URL terlebih dahulu.'; return; }
+    await handleTorrent(file,pieceLength,logEl,progressBar);
+  }catch(err){ logEl.textContent+='Error: '+err.message; }
 });
 </script>
 </body>
